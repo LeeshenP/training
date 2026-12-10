@@ -28,7 +28,7 @@ const e1rm = l => Math.round(Math.max(0, ...l.all.filter(x => x.r && x.r <= 10).
 const of = t => data.filter(s => s.type === t);
 const tries = () => of('climb').flatMap(s => s.probs.map(p => ({ ...p, date: s.date, gym: s.gym })));
 const rank = g => GRADES.indexOf(g);
-const top = list => list.reduce((a, p) => rank(p.grade) > rank(a) ? p.grade : a, '');
+const bestGrade = list => list.reduce((a, p) => rank(p.grade) > rank(a) ? p.grade : a, '');
 
 function chart(title, pts, fmt = v => v) {
   if (!pts.length) return `<div class="card">${title}<br><small>No entries yet</small></div>`;
@@ -58,7 +58,7 @@ const views = {
     const n = t => wk.filter(s => s.type === t).length, now = (new Date().getDay() + 6) % 7;
     const days = 'MTWTFSS'.split('').map((d, i) => { const x = new Date(start + 'T12:00'); x.setDate(x.getDate() + i); return `<div class="${real.some(s => s.date === iso(x)) ? 'done' : ''} ${i === now ? 'today' : ''}">${d}<br>${x.getDate()}</div>`; }).join('');
     const prs = ['Back squat','Deadlift','Bench press','Weighted pull-up','Weighted dip'].flatMap(name => { let b = 0, last; lifts(name).sort((a, c) => a.date.localeCompare(c.date)).forEach(l => { if (heavy(l) > b) { b = heavy(l); last = [l.date, `${name} ${b} kg`]; } }); return last ? [last] : []; });
-    const sends = tries().filter(p => p.sent), g = top(sends); if (g) prs.push([sends.filter(p => p.grade === g).map(p => p.date).sort()[0], `First ${g} send`]);
+    const sends = tries().filter(p => p.sent), g = bestGrade(sends); if (g) prs.push([sends.filter(p => p.grade === g).map(p => p.date).sort()[0], `First ${g} send`]);
     return `<h1>Week of ${start.slice(5)}</h1><div class="week">${days}</div><div class="card">Today: <b>${PLAN[now]}</b><br><small>${PLAN.map((p, i) => 'Mon Tue Wed Thu Fri Sat Sun'.split(' ')[i] + ' ' + p).join('<br>')}</small></div>
     <div class="card">${real.length} sessions, ${wk.reduce((a, s) => a + (s.type === 'run' ? s.km : 0), 0).toFixed(1)} km run, ${n('strength')} strength, ${n('climb')} climbing</div><button data-go="Log">Log a session</button>
     <h2>2027 goals</h2>${goals().map(([a, p, t]) => `<div class="card">${a}<progress value="${Math.min(1, p || 0)}"></progress><small>${t}</small></div>`).join('')}
@@ -92,7 +92,7 @@ const views = {
     const sent = tries().filter(p => p.sent);
     return `<h1>Progress</h1><h2>Running</h2>${chart('Weekly km', group(runs, s => monday(s.date), s => s.km), v => v.toFixed(1))}${chart('5 km time', runs.filter(r => r.km >= 4.95 && r.km <= 5.2).map(r => [r.date, secs(r.time)]), mmss)}${chart('Longest run per week (km)', Object.entries(runs.reduce((o, r) => (o[monday(r.date)] = Math.max(o[monday(r.date)] || 0, r.km), o), {})))}${chart('Pace per km (lower is faster)', runs.map(r => [r.date, secs(r.time) / r.km]), mmss)}
     <h2>Strength</h2>${names.map(n => /pull-up|dip/i.test(n) ? chart(esc(n) + ' added kg', lift(n).map(l => [l.date, heavy(l)])) : lift(n).length ? chart(esc(n) + ' estimated 1RM', lift(n).map(l => [l.date, e1rm(l)])) : '').join('')}
-    <h2>Climbing</h2><div class="card">Highest send: <b>${top(sent) || 'none yet'}</b><br><small>${GRADES.map(g => [g, sent.filter(p => p.grade === g).length]).filter(x => x[1]).map(([g, n]) => `${g}: ${n} sent`).join('<br>')}</small></div>${chart('Sessions per month', group(by.filter(s => s.type === 'climb'), s => s.date.slice(0, 7), () => 1))}
+    <h2>Climbing</h2><div class="card">Highest send: <b>${bestGrade(sent) || 'none yet'}</b><br><small>${GRADES.map(g => [g, sent.filter(p => p.grade === g).length]).filter(x => x[1]).map(([g, n]) => `${g}: ${n} sent`).join('<br>')}</small></div>${chart('Sessions per month', group(by.filter(s => s.type === 'climb'), s => s.date.slice(0, 7), () => 1))}
     <div class="card">Completed projects<br><small>${sent.filter(p => tries().some(q => q.name && q.name === p.name && q.gym === p.gym && q.state === 'Project')).map(p => `${p.date} ${esc(p.name)} ${p.grade}`).join('<br>') || 'None yet'}</small></div>
     <h2>Skills</h2>${chart('Freestanding hold (s)', by.filter(s => s.skill === 'Freestanding handstand' && s.type === 'skill').map(s => [s.date, s.hold || 0]))}${chart('Pistol stage (1 assisted, 2 box, 3 full)', by.filter(s => s.type === 'skill' && /pistol/i.test(s.skill)).map(s => [s.date, SKILLS.indexOf(s.skill) - 3]))}
     <h2>Consistency</h2>${chart('Sessions per week (6 planned)', group(done, s => monday(s.date), () => 1))}${chart('Sessions per month', group(done, s => s.date.slice(0, 7), () => 1))}`;
